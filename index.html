@@ -901,5 +901,60 @@ window.addEventListener('popstate', () => {
 
 mostrar();
 </script>
+  <script>
+/* Foto para cada producto */
+(() => {
+  const clave = nombre => 'vc_fm_' + fKey({producto:nombre});
+  const claveSku = sku => 'vc_fm_' + fKey({sku});
+  const original = pintarDetalle;
+  pintarDetalle = function () {
+    original();
+    const D = S.D;
+    if (D.items.length === 1) {
+      const foto = D.sku && ls.get(claveSku(D.sku));
+      if (foto && D.items[0].nombre) ls.set(clave(D.items[0].nombre), foto);
+      return;
+    }
+    document.querySelectorAll('#view [data-it]').forEach(caja => {
+      const i = +caja.dataset.it, input = $('#f_pro_' + i), mini = $('#f_img_' + i);
+      const zona = document.createElement('div');
+      zona.innerHTML = '<label class="filebtn" style="margin-top:10px">Elegir foto<input type="file" accept="image/*"></label><button type="button" class="mini mt">Quitar foto elegida</button>';
+      caja.querySelector('.foto').after(zona);
+      const quitar = zona.querySelector('button');
+      const ver = () => { quitar.style.display = input.value.trim() && ls.get(clave(input.value)) ? '' : 'none'; };
+      ver();
+      zona.querySelector('input').addEventListener('change', async e => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        if (!input.value.trim()) { e.target.value = ''; return toast('Primero escribe el nombre del producto', 'warn'); }
+        try {
+          const d = await comprimir(f);
+          if (!ls.set(clave(input.value), d)) return toast('No hay espacio para guardar la foto', 'warn');
+          leer();
+          if (i === 0 && S.D.sku) ls.set(claveSku(S.D.sku), d);
+          pintarDetalle(); toast('Foto guardada');
+        } catch (x) { err(x); }
+      });
+      quitar.addEventListener('click', () => {
+        leer();
+        ls.del(clave(input.value));
+        if (i === 0 && S.D.sku) ls.del(claveSku(S.D.sku));
+        pintarDetalle();
+      });
+      input.addEventListener('change', async () => {
+        ver();
+        const src = await fotoDe({sku:'', producto:input.value.trim()});
+        mini.style.backgroundImage = src ? 'url(' + src + ')' : '';
+        mini.textContent = src ? '' : '—';
+      });
+    });
+  };
+  ACT.quitarFoto = () => {
+    const D = leer();
+    ls.del('vc_fm_' + fKey(D));
+    if (D.items[0].nombre) ls.del(clave(D.items[0].nombre));
+    pintarDetalle();
+  };
+})();
+  </script>
 </body>
 </html>
